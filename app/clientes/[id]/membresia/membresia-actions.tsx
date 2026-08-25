@@ -1,59 +1,122 @@
 "use client";
 
-import Link from "next/link";
-import { eliminarMembresia } from "./actions";
+import {
+  Trash2,
+} from "lucide-react";
 
-type Props = {
-  clienteId: number;
-  membresiaId: number;
-  nombrePlan: string;
+import {
+  eliminarMembresia,
+} from "./actions";
+
+import {
+  EditarMembresiaModal,
+} from "../editar-registros-modales";
+
+
+type Plan = {
+  id: number;
+  nombre: string;
+  activo: boolean;
+  precio: number | string;
 };
+
+
+type Membresia = {
+  id: number;
+  plan_id: number;
+  plan_nombre: string;
+  fecha_inicio: string;
+  fecha_vencimiento: string;
+  precio_acordado:
+    number | string;
+  estado: string;
+  observaciones:
+    string | null;
+};
+
 
 export default function MembresiaActions({
   clienteId,
-  membresiaId,
-  nombrePlan,
-}: Props) {
+  membresia,
+  planes,
+}: {
+  clienteId: number;
+  membresia: Membresia;
+  planes: Plan[];
+}) {
+
   const eliminar =
     eliminarMembresia.bind(
       null,
       clienteId,
-      membresiaId
+      membresia.id
     );
 
+
   return (
-    <div className="flex flex-wrap gap-2">
 
-      {/* EDITAR */}
-      <Link
-        href={`/clientes/${clienteId}/membresia/${membresiaId}/editar`}
-        className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 transition hover:bg-gray-100"
-      >
-        Editar
-      </Link>
+    <div className="flex items-center gap-2">
 
-      {/* ELIMINAR */}
+
+      {/* ======================================== */}
+      {/* EDITAR MEMBRESÍA - MODAL */}
+      {/* ======================================== */}
+
+      <EditarMembresiaModal
+        clienteId={
+          clienteId
+        }
+        membresia={
+          membresia
+        }
+        planes={
+          planes
+        }
+      />
+
+
+      {/* ======================================== */}
+      {/* ELIMINAR MEMBRESÍA */}
+      {/* ======================================== */}
+
       <form
-        action={eliminar}
-        onSubmit={(event) => {
-          const confirmado =
-            window.confirm(
-              `¿Eliminar permanentemente la membresía "${nombrePlan}"?\n\nTambién se eliminarán TODOS los pagos asociados a esta membresía.\n\nEsta acción no se puede deshacer.`
-            );
+        action={
+          eliminar
+        }
+        onSubmit={
+          (event) => {
 
-          if (!confirmado) {
-            event.preventDefault();
+            const confirmar =
+              window.confirm(
+                `¿Eliminar permanentemente la membresía "${membresia.plan_nombre}"? También se eliminarán todos los pagos asociados.`
+              );
+
+
+            if (!confirmar) {
+              event.preventDefault();
+            }
+
           }
-        }}
+        }
       >
+
         <button
           type="submit"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+          title="Eliminar membresía"
+          className="rounded-lg border border-red-900/50 bg-red-500/10 p-2 text-red-400 transition hover:bg-red-500/20"
         >
-          Eliminar
+
+          <Trash2
+            size={15}
+          />
+
         </button>
+
       </form>
 
+
     </div>
+
   );
+
 }

@@ -1,32 +1,87 @@
 "use client";
 
-import Link from "next/link";
+import {
+  Trash2,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 
 import {
   cambiarEstadoCliente,
   eliminarCliente,
 } from "./actions";
 
+import EditarClienteModal from "./editar-cliente-modal";
+
+
 type Props = {
-  clienteId: number;
-  estado: string;
+
+  clienteId:
+    number;
+
+  estadoActual:
+    string;
+
+  nombre:
+    string;
+
+  apellido:
+    string | null;
+
+  rut:
+    string | null;
+
+  telefono:
+    string | null;
+
+  email:
+    string | null;
+
+  fechaNacimiento:
+    string | null;
+
+  observaciones:
+    string | null;
+
 };
+
 
 export default function ClienteActions({
   clienteId,
-  estado,
+  estadoActual,
+  nombre,
+  apellido,
+  rut,
+  telefono,
+  email,
+  fechaNacimiento,
+  observaciones,
 }: Props) {
-  const estaActivo =
-    estado === "activo";
+
+  const estado =
+    estadoActual
+      .trim()
+      .toLowerCase();
+
+
+  const clienteEstaActivo =
+    estado ===
+    "activo";
+
+
+  const nuevoEstado =
+    clienteEstaActivo
+      ? "inactivo"
+      : "activo";
+
 
   const cambiarEstado =
     cambiarEstadoCliente.bind(
       null,
       clienteId,
-      estaActivo
-        ? "inactivo"
-        : "activo"
+      nuevoEstado
     );
+
 
   const eliminar =
     eliminarCliente.bind(
@@ -34,61 +89,133 @@ export default function ClienteActions({
       clienteId
     );
 
+
   return (
-    <div className="flex flex-wrap gap-2">
 
-      {/* EDITAR */}
+    <div className="flex flex-wrap gap-3">
 
-      <Link
-        href={`/clientes/${clienteId}/editar`}
-        className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-900 transition hover:bg-gray-100"
+
+      {/* EDITAR MODAL */}
+
+      <EditarClienteModal
+        clienteId={
+          clienteId
+        }
+        nombre={
+          nombre
+        }
+        apellido={
+          apellido
+        }
+        rut={
+          rut
+        }
+        telefono={
+          telefono
+        }
+        email={
+          email
+        }
+        fechaNacimiento={
+          fechaNacimiento
+        }
+        observaciones={
+          observaciones
+        }
+      />
+
+
+      {/* ACTIVAR / INACTIVAR */}
+
+      <form
+        action={
+          cambiarEstado
+        }
       >
-        Editar
-      </Link>
 
-
-      {/* ACTIVO / INACTIVO */}
-
-      <form action={cambiarEstado}>
         <button
           type="submit"
           className={
-            estaActivo
-              ? "rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-100"
-              : "rounded-lg border border-green-300 bg-green-50 px-4 py-2 text-sm font-semibold text-green-700 transition hover:bg-green-100"
+            clienteEstaActivo
+
+              ? "inline-flex items-center gap-2 rounded-lg border border-orange-700/60 bg-orange-500/10 px-4 py-2.5 text-sm font-bold text-orange-400 transition hover:bg-orange-500/20"
+
+              : "inline-flex items-center gap-2 rounded-lg border border-lime-700/60 bg-lime-500/10 px-4 py-2.5 text-sm font-bold text-lime-400 transition hover:bg-lime-500/20"
           }
         >
-          {estaActivo
-            ? "Pasar a inactivo"
-            : "Activar cliente"}
+
+          {clienteEstaActivo ? (
+
+            <>
+
+              <UserX
+                size={16}
+              />
+
+              Inactivar
+
+            </>
+
+          ) : (
+
+            <>
+
+              <UserCheck
+                size={16}
+              />
+
+              Activar
+
+            </>
+
+          )}
+
         </button>
+
       </form>
 
 
       {/* ELIMINAR */}
 
       <form
-  action={eliminar}
-  onSubmit={(event) => {
-    const confirmado = window.confirm(
-      "¿ELIMINAR PERMANENTEMENTE ESTE CLIENTE?\n\n" +
-      "También se eliminarán todas sus membresías y pagos históricos.\n\n" +
-      "Esta acción NO se puede deshacer."
-    );
+        action={
+          eliminar
+        }
+        onSubmit={
+          (event) => {
 
-    if (!confirmado) {
-      event.preventDefault();
-    }
-  }}
->
-  <button
-    type="submit"
-    className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
-  >
-    Eliminar
-  </button>
-</form>
+            const confirmar =
+              window.confirm(
+                "Esta acción eliminará PERMANENTEMENTE al cliente, todas sus membresías y todos sus pagos. ¿Deseas continuar?"
+              );
+
+
+            if (!confirmar) {
+              event.preventDefault();
+            }
+
+          }
+        }
+      >
+
+        <button
+          type="submit"
+          className="inline-flex items-center gap-2 rounded-lg border border-red-900/70 bg-red-500/10 px-4 py-2.5 text-sm font-bold text-red-400 transition hover:bg-red-500/20"
+        >
+
+          <Trash2
+            size={16}
+          />
+
+          Eliminar
+
+        </button>
+
+      </form>
+
 
     </div>
+
   );
+
 }

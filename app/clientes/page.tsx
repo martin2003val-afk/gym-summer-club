@@ -1,53 +1,29 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+
+import {
+  Search,
+  Users,
+  UserCheck,
+  Clock3,
+  TriangleAlert,
+  UserMinus,
+} from "lucide-react";
+
+import type { ReactNode } from "react";
+
 import { createClient } from "@/lib/supabase/server";
+
+import GymSidebar from "@/components/gym-sidebar";
+
+import NuevoClienteModal from "./nuevo-cliente-modal";
+
+export const instant = false;
 
 
 // ======================================================
 // TIPOS
 // ======================================================
-
-type Pago = {
-  id: number;
-  monto: number | string;
-  fecha_pago: string;
-};
-
-type PlanRelacion =
-  | {
-      id?: number;
-      nombre?: string;
-    }
-  | {
-      id?: number;
-      nombre?: string;
-    }[]
-  | null;
-
-type Membresia = {
-  id: number;
-  fecha_inicio: string;
-  fecha_vencimiento: string;
-  precio_acordado: number | string;
-  estado: string;
-  plan: PlanRelacion;
-  pagos?: Pago[] | null;
-};
-
-type Cliente = {
-  id: number;
-  nombre: string;
-  apellido: string | null;
-  telefono: string | null;
-  estado: string;
-  membresias?: Membresia[] | null;
-};
-
-type PlanCatalogo = {
-  id: number;
-  nombre: string;
-  activo: boolean;
-};
 
 type FiltroClientes =
   | "todos"
@@ -56,320 +32,528 @@ type FiltroClientes =
   | "por_vencer"
   | "vencidas";
 
+
 type PageProps = {
   searchParams: Promise<{
-    mensaje?: string;
-    error?: string;
     filtro?: string;
     plan?: string;
+    buscar?: string;
+    mensaje?: string;
+    error?: string;
   }>;
 };
 
 
 // ======================================================
-// PÁGINA
+// PÁGINA PRINCIPAL
 // ======================================================
 
 export default async function ClientesPage({
   searchParams,
 }: PageProps) {
-  const supabase = await createClient();
 
+
+
+
+  const supabase =
+    await createClient();
+
+
+  // ======================================================
   // AUTENTICACIÓN
+  // ======================================================
+
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } =
+    await supabase.auth.getUser();
+
 
   if (!user) {
     redirect("/auth/login");
   }
 
-  const parametros = await searchParams;
+
+  // ======================================================
+  // PARÁMETROS URL
+  // ======================================================
+
+  const parametros =
+    await searchParams;
+
 
   const filtroActual =
-    normalizarFiltro(parametros.filtro);
+    normalizarFiltro(
+      parametros.filtro
+    );
+
+
+  const busquedaActual =
+    (
+      parametros.buscar ??
+      ""
+    ).trim();
+
 
   const planSolicitado =
-    normalizarPlan(parametros.plan);
+    parametros.plan ??
+    "todos";
 
-
-  // ======================================================
-  // CLIENTES + MEMBRESÍAS + PAGOS
-  // ======================================================
-
-  const {
-    data: clientesData,
-    error: clientesError,
-  } = await supabase
-    .from("clientes")
-    .select(`
-      id,
-      nombre,
-      apellido,
-      telefono,
-      estado,
-
-      membresias (
-        id,
-        fecha_inicio,
-        fecha_vencimiento,
-        precio_acordado,
-        estado,
-
-        plan:planes (
-          id,
-          nombre
-        ),
-
-        pagos (
-          id,
-          monto,
-          fecha_pago
-        )
-      )
-    `)
-    .order("id", {
-      ascending: true,
-    });
-
-
-  // ======================================================
-  // CATÁLOGO DE PLANES
-  // ======================================================
-
-  const {
-    data: planesData,
-    error: planesError,
-  } = await supabase
-    .from("planes")
-    .select(`
-      id,
-      nombre,
-      activo
-    `)
-    .order("nombre", {
-      ascending: true,
-    });
-
-
-  if (clientesError || planesError) {
-    return (
-      <main className="min-h-screen bg-gray-100 p-8 text-gray-900">
-        <div className="mx-auto max-w-7xl">
-
-          <div className="rounded-xl border border-red-200 bg-red-50 p-6">
-
-            <h1 className="text-xl font-bold text-red-700">
-              Error al cargar información
-            </h1>
-
-            <p className="mt-2 text-red-600">
-              {clientesError?.message ||
-                planesError?.message}
-            </p>
-
-          </div>
-
-        </div>
-      </main>
-    );
-  }
-
-
-  const clientes =
-    (clientesData ?? []) as Cliente[];
-
-  const planes =
-    (planesData ?? []) as PlanCatalogo[];
 
   const hoy =
     obtenerFechaChile();
 
 
   // ======================================================
-  // VALIDAR PLAN DE LA URL
+  // OBTENER CLIENTES
   // ======================================================
 
-  const planActual =
-    planSolicitado !== "todos" &&
-    planes.some(
-      (plan) =>
-        String(plan.id) ===
-        planSolicitado
-    )
-      ? planSolicitado
-      : "todos";
+  const {
+    data: clientesData,
+    error: clientesError,
+  } =
+    await supabase
+      .from("clientes")
+      .select(`
+        id,
+        nombre,
+        apellido,
+        telefono,
+        estado,
+
+        membresias (
+          id,
+          fecha_inicio,
+          fecha_vencimiento,
+          precio_acordado,
+          estado,
+
+          plan:planes (
+            id,
+            nombre
+          ),
+
+          pagos (
+            id,
+            monto,
+            fecha_pago
+          )
+        )
+      `)
+      .order(
+        "id",
+        {
+          ascending: true,
+        }
+      );
 
 
   // ======================================================
-  // PREPARAR CLIENTES
+  // OBTENER PLANES
+  // ======================================================
+
+  const {
+    data: planesData,
+    error: planesError,
+  } =
+    await supabase
+      .from("planes")
+      .select(`
+        id,
+        nombre,
+        activo
+      `)
+      .order(
+        "nombre",
+        {
+          ascending: true,
+        }
+      );
+
+
+  // ======================================================
+  // ERROR
+  // ======================================================
+
+  if (
+    clientesError ||
+    planesError
+  ) {
+
+    return (
+
+      <main className="min-h-screen bg-[#07090c] p-8 text-white">
+
+        <div className="rounded-xl border border-red-900 bg-red-950/30 p-6">
+
+          <h1 className="font-bold text-red-400">
+            Error al cargar clientes
+          </h1>
+
+          <p className="mt-2 text-red-300">
+
+            {clientesError?.message ||
+              planesError?.message}
+
+          </p>
+
+        </div>
+
+      </main>
+
+    );
+
+  }
+
+
+  const clientes =
+    clientesData ?? [];
+
+
+  const planes =
+    planesData ?? [];
+
+
+  // ======================================================
+  // PROCESAR CLIENTES
   // ======================================================
 
   const clientesProcesados =
     clientes.map(
-      (cliente, index) => {
+      (
+        cliente,
+        index
+      ) => {
 
         const membresia =
           obtenerMembresiaPrincipal(
-            cliente.membresias ?? [],
+            cliente.membresias ??
+              [],
             hoy
           );
 
-        const estadoOperativo =
+
+        const categoria =
+          obtenerCategoria(
+            membresia,
+            hoy
+          );
+
+
+        const estadoVisual =
           obtenerEstadoVisual(
             cliente.estado,
             membresia,
             hoy
           );
 
-        const categoria =
-          obtenerCategoriaResumen(
-            membresia,
-            hoy
+
+        const plan =
+          obtenerRelacion(
+            membresia?.plan
           );
 
-        const planInfo =
-          obtenerPlanInfo(
-            membresia?.plan ?? null
-          );
 
         return {
+
           cliente,
 
-          // N° visual estable
-          numero: index + 1,
+          numero:
+            index + 1,
 
           membresia,
 
-          estadoOperativo,
-
           categoria,
 
+          estadoVisual,
+
           planId:
-            planInfo.id,
+            plan?.id ??
+            null,
 
           planNombre:
-            planInfo.nombre,
+            plan?.nombre ??
+            "Sin membresía",
+
         };
+
       }
     );
 
 
   // ======================================================
-  // BASE PARA CONTADORES DE ESTADO
-  // Si hay plan seleccionado, los indicadores se adaptan.
+  // BUSCADOR
   // ======================================================
 
-  const baseParaEstados =
-    planActual === "todos"
+  const textoBusqueda =
+    normalizarTexto(
+      busquedaActual
+    );
+
+
+  const digitosBusqueda =
+    busquedaActual.replace(
+      /\D/g,
+      ""
+    );
+
+
+  const clientesBuscados =
+    textoBusqueda === ""
       ? clientesProcesados
+
       : clientesProcesados.filter(
-          (item) =>
-            String(item.planId) ===
-            planActual
+          (item) => {
+
+            const nombreCompleto =
+              normalizarTexto(
+                `${item.cliente.nombre} ${item.cliente.apellido ?? ""}`
+              );
+
+
+            const telefono =
+              String(
+                item.cliente.telefono ??
+                  ""
+              );
+
+
+            const telefonoNumeros =
+              telefono.replace(
+                /\D/g,
+                ""
+              );
+
+
+            const coincideNombre =
+              nombreCompleto.includes(
+                textoBusqueda
+              );
+
+
+            const coincideTelefono =
+              digitosBusqueda.length >=
+                3 &&
+              telefonoNumeros.includes(
+                digitosBusqueda
+              );
+
+
+            const coincideNumero =
+              String(
+                item.numero
+              ) ===
+              textoBusqueda;
+
+
+            return (
+              coincideNombre ||
+              coincideTelefono ||
+              coincideNumero
+            );
+
+          }
         );
 
 
   // ======================================================
-  // RESUMEN DE ESTADOS
+  // FILTRO DE PLAN / PAGO PENDIENTE
   // ======================================================
 
-  const resumen = {
+  const planActual =
+    planSolicitado ===
+      "pago_pendiente"
 
-    total:
-      baseParaEstados.length,
+      ? "pago_pendiente"
 
-    sinMembresia:
-      baseParaEstados.filter(
-        (item) =>
-          item.categoria ===
-          "sin_membresia"
-      ).length,
+      : planSolicitado !==
+          "todos" &&
+        planes.some(
+          (plan) =>
+            String(
+              plan.id
+            ) ===
+            planSolicitado
+        )
 
-    activas:
-      baseParaEstados.filter(
-        (item) =>
-          item.categoria ===
-          "activas"
-      ).length,
+        ? planSolicitado
 
-    porVencer:
-      baseParaEstados.filter(
-        (item) =>
-          item.categoria ===
-          "por_vencer"
-      ).length,
+        : "todos";
 
-    vencidas:
-      baseParaEstados.filter(
-        (item) =>
-          item.categoria ===
-          "vencidas"
-      ).length,
-  };
+
+  // ======================================================
+  // BASE PARA CONTADORES DE ESTADO
+  // ======================================================
+
+  const baseEstados =
+    planActual ===
+      "todos"
+
+      ? clientesBuscados
+
+      : planActual ===
+          "pago_pendiente"
+
+        ? clientesBuscados.filter(
+            (item) =>
+              esPagoPendiente(
+                item.membresia
+              )
+          )
+
+        : clientesBuscados.filter(
+            (item) =>
+              String(
+                item.planId
+              ) ===
+              planActual
+          );
+
+
+  // ======================================================
+  // CONTADORES
+  // ======================================================
+
+  const total =
+    baseEstados.length;
+
+
+  const activas =
+    baseEstados.filter(
+      (item) =>
+        item.categoria ===
+        "activas"
+    ).length;
+
+
+  const porVencer =
+    baseEstados.filter(
+      (item) =>
+        item.categoria ===
+        "por_vencer"
+    ).length;
+
+
+  const vencidas =
+    baseEstados.filter(
+      (item) =>
+        item.categoria ===
+        "vencidas"
+    ).length;
+
+
+  const sinMembresia =
+    baseEstados.filter(
+      (item) =>
+        item.categoria ===
+        "sin_membresia"
+    ).length;
 
 
   // ======================================================
   // BASE PARA CONTADORES POR PLAN
-  // Si hay estado seleccionado, los planes se adaptan.
   // ======================================================
 
-  const baseParaPlanes =
-    filtroActual === "todos"
-      ? clientesProcesados
-      : clientesProcesados.filter(
+  const basePlanes =
+    filtroActual ===
+      "todos"
+
+      ? clientesBuscados
+
+      : clientesBuscados.filter(
           (item) =>
             item.categoria ===
             filtroActual
         );
 
 
-  const totalConMembresia =
-    baseParaPlanes.filter(
+  // ======================================================
+  // PAGO PENDIENTE
+  // ======================================================
+
+  const pagosPendientes =
+    basePlanes.filter(
       (item) =>
-        item.membresia !== null
+        esPagoPendiente(
+          item.membresia
+        )
     ).length;
 
 
+  // ======================================================
+  // RESUMEN POR PLAN
+  // ======================================================
+
   const planesResumen =
-    planes.map((plan) => {
+    planes.map(
+      (plan) => {
 
-      const total =
-        baseParaPlanes.filter(
-          (item) =>
-            item.planId === plan.id
-        ).length;
+        const cantidad =
+          basePlanes.filter(
+            (item) =>
+              item.planId ===
+              plan.id
+          ).length;
 
-      return {
-        ...plan,
-        total,
-      };
-    });
+
+        return {
+
+          id:
+            plan.id,
+
+          nombre:
+            plan.nombre,
+
+          activo:
+            plan.activo,
+
+          cantidad,
+
+        };
+
+      }
+    );
 
 
   // ======================================================
-  // FILTRO FINAL:
-  // ESTADO + PLAN
+  // FILTRO FINAL
   // ======================================================
 
   const clientesFiltrados =
-    clientesProcesados.filter(
+    clientesBuscados.filter(
       (item) => {
 
-        const coincideEstado =
-          filtroActual === "todos" ||
+        const estadoCorrecto =
+          filtroActual ===
+            "todos" ||
           item.categoria ===
             filtroActual;
 
-        const coincidePlan =
-          planActual === "todos" ||
-          String(item.planId) ===
-            planActual;
+
+        const planCorrecto =
+          planActual ===
+            "todos"
+
+            ? true
+
+            : planActual ===
+                "pago_pendiente"
+
+              ? esPagoPendiente(
+                  item.membresia
+                )
+
+              : String(
+                  item.planId
+                ) ===
+                planActual;
+
 
         return (
-          coincideEstado &&
-          coincidePlan
+          estadoCorrecto &&
+          planCorrecto
         );
+
       }
     );
 
@@ -379,373 +563,425 @@ export default async function ClientesPage({
   // ======================================================
 
   return (
-    <main className="min-h-screen bg-gray-100 p-6 text-gray-900 md:p-10">
 
-      <div className="mx-auto max-w-7xl">
+    <div className="min-h-screen bg-[#07090c]">
 
-
-        {/* =============================================== */}
-        {/* ENCABEZADO */}
-        {/* =============================================== */}
-
-        <div className="mb-8">
-
-          <p className="text-sm font-bold uppercase tracking-[0.2em] text-gray-500">
-            GYM SUMMER CLUB
-          </p>
+      <GymSidebar
+        active="clientes"
+      />
 
 
-          <div className="mt-2 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+      <main className="min-h-screen bg-[#07090c] text-white md:pl-[260px]">
+
+        <div className="mx-auto max-w-[1750px] p-5 md:p-8 xl:p-10">
+
+
+          {/* ================================================= */}
+          {/* ENCABEZADO */}
+          {/* ================================================= */}
+
+          <header className="mb-7 flex flex-col justify-between gap-5 xl:flex-row xl:items-start">
+
 
             <div>
 
-              <h1 className="text-3xl font-bold">
-                Clientes
-              </h1>
+              <div className="flex items-center gap-4">
 
-              <p className="mt-1 text-gray-500">
-                Gestión de socios del gimnasio
+                <div className="hidden gap-1 sm:flex">
+
+                  <span className="h-9 w-2 skew-x-[-18deg] bg-[#FFD400]" />
+
+                  <span className="h-9 w-2 skew-x-[-18deg] bg-[#FFD400]" />
+
+                  <span className="h-9 w-2 skew-x-[-18deg] bg-[#FFD400]" />
+
+                </div>
+
+
+                <h1 className="text-4xl font-black italic tracking-tight text-[#FFD400] md:text-5xl">
+                  CLIENTES
+                </h1>
+
+              </div>
+
+
+              <p className="mt-2 text-gray-400">
+                Control de membresías y pagos
               </p>
 
             </div>
 
 
-            <div className="flex flex-wrap gap-3">
+            {/* BUSCADOR + NUEVO CLIENTE */}
 
-              <Link
-                href="/planes"
-                className="rounded-lg border border-gray-300 bg-white px-5 py-3 text-center font-semibold text-gray-900 transition hover:bg-gray-100"
-              >
-                Planes
-              </Link>
+            <div className="flex flex-col gap-3 sm:flex-row">
 
-              <Link
-                href="/clientes/nuevo"
-                className="rounded-lg bg-gray-900 px-5 py-3 text-center font-semibold text-white transition hover:bg-gray-700"
+
+              <form
+                action="/clientes"
+                method="GET"
+                className="relative"
               >
-                + Nuevo cliente
-              </Link>
+
+
+                {filtroActual !==
+                  "todos" && (
+
+                  <input
+                    type="hidden"
+                    name="filtro"
+                    value={
+                      filtroActual
+                    }
+                  />
+
+                )}
+
+
+                {planActual !==
+                  "todos" && (
+
+                  <input
+                    type="hidden"
+                    name="plan"
+                    value={
+                      planActual
+                    }
+                  />
+
+                )}
+
+
+                <Search
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"
+                />
+
+
+                <input
+                  type="text"
+                  name="buscar"
+                  defaultValue={
+                    busquedaActual
+                  }
+                  placeholder="Buscar cliente..."
+                  className="h-12 w-full rounded-lg border border-[#303137] bg-[#101114] py-3 pl-11 pr-4 text-sm text-white outline-none placeholder:text-gray-500 focus:border-[#FFD400] sm:w-72"
+                />
+
+              </form>
+
+
+              <NuevoClienteModal />
+
 
             </div>
 
-          </div>
-
-        </div>
+          </header>
 
 
-        {/* =============================================== */}
-        {/* MENSAJE */}
-        {/* =============================================== */}
+          {/* ================================================= */}
+          {/* MENSAJES */}
+          {/* ================================================= */}
 
-        {parametros.mensaje && (
+          {parametros.mensaje && (
 
-          <div className="mb-6 rounded-lg border border-green-200 bg-green-50 p-4 font-medium text-green-700">
+            <div className="mb-5 rounded-lg border border-green-900 bg-green-950/30 px-4 py-3 text-sm font-semibold text-green-300">
 
-            ✓ {parametros.mensaje}
+              ✓ {parametros.mensaje}
 
-          </div>
+            </div>
 
-        )}
-
-
-        {/* =============================================== */}
-        {/* ERROR */}
-        {/* =============================================== */}
-
-        {parametros.error && (
-
-          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 font-medium text-red-700">
-
-            ⚠ {parametros.error}
-
-          </div>
-
-        )}
+          )}
 
 
-        {/* =============================================== */}
-        {/* INDICADORES DE ESTADO */}
-        {/* =============================================== */}
+          {parametros.error && (
 
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="mb-5 rounded-lg border border-red-900 bg-red-950/30 px-4 py-3 text-sm font-semibold text-red-300">
 
-          <ResumenCard
-            titulo="Personas totales"
-            valor={resumen.total}
-            href={generarHref(
-              "todos",
-              planActual
-            )}
-            activo={
-              filtroActual === "todos"
-            }
-            tipo="total"
-          />
+              ⚠ {parametros.error}
+
+            </div>
+
+          )}
 
 
-          <ResumenCard
-            titulo="Sin membresía"
-            valor={
-              resumen.sinMembresia
-            }
-            href={generarHref(
-              "sin_membresia",
-              planActual
-            )}
-            activo={
-              filtroActual ===
-              "sin_membresia"
-            }
-            tipo="sin_membresia"
-          />
+          {/* ================================================= */}
+          {/* SEMÁFORO */}
+          {/* ================================================= */}
+
+          <section className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
 
 
-          <ResumenCard
-            titulo="Activas"
-            valor={resumen.activas}
-            href={generarHref(
-              "activas",
-              planActual
-            )}
-            activo={
-              filtroActual ===
-              "activas"
-            }
-            tipo="activas"
-          />
-
-
-          <ResumenCard
-            titulo="Por vencer"
-            valor={
-              resumen.porVencer
-            }
-            href={generarHref(
-              "por_vencer",
-              planActual
-            )}
-            activo={
-              filtroActual ===
-              "por_vencer"
-            }
-            tipo="por_vencer"
-          />
-
-
-          <ResumenCard
-            titulo="Vencidas"
-            valor={resumen.vencidas}
-            href={generarHref(
-              "vencidas",
-              planActual
-            )}
-            activo={
-              filtroActual ===
-              "vencidas"
-            }
-            tipo="vencidas"
-          />
-
-        </div>
-
-
-        {/* =============================================== */}
-        {/* PERSONAS POR MEMBRESÍA / PLAN */}
-        {/* =============================================== */}
-
-        <div className="mb-6 rounded-xl border border-gray-300 bg-white p-5 shadow-sm">
-
-          <div className="mb-4">
-
-            <h2 className="font-bold text-gray-900">
-              Personas por membresía
-            </h2>
-
-            <p className="mt-1 text-sm text-gray-500">
-              Selecciona un plan para filtrar el listado.
-            </p>
-
-          </div>
-
-
-          <div className="flex flex-wrap gap-3">
-
-            {/* TODAS */}
-
-            <PlanFiltro
-              nombre="Todas las membresías"
-              total={totalConMembresia}
-              href={generarHref(
-                filtroActual,
-                "todos"
-              )}
+            <FiltroCard
+              titulo="Todos"
+              valor={
+                total
+              }
+              href={
+                generarHref(
+                  "todos",
+                  planActual,
+                  busquedaActual
+                )
+              }
               activo={
-                planActual === "todos"
+                filtroActual ===
+                "todos"
+              }
+              tono="yellow"
+              icon={
+                <Users
+                  size={27}
+                />
               }
             />
 
 
-            {/* CADA PLAN */}
-
-            {planesResumen.map(
-              (plan) => (
-
-                <PlanFiltro
-                  key={plan.id}
-                  nombre={
-                    plan.activo
-                      ? plan.nombre
-                      : `${plan.nombre} (inactivo)`
-                  }
-                  total={plan.total}
-                  href={generarHref(
-                    filtroActual,
-                    String(plan.id)
-                  )}
-                  activo={
-                    planActual ===
-                    String(plan.id)
-                  }
+            <FiltroCard
+              titulo="Activos"
+              valor={
+                activas
+              }
+              href={
+                generarHref(
+                  "activas",
+                  planActual,
+                  busquedaActual
+                )
+              }
+              activo={
+                filtroActual ===
+                "activas"
+              }
+              tono="green"
+              icon={
+                <UserCheck
+                  size={27}
                 />
-
-              )
-            )}
-
-          </div>
-
-        </div>
+              }
+            />
 
 
-        {/* =============================================== */}
-        {/* FILTROS ACTIVOS */}
-        {/* =============================================== */}
-
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-
-          <div>
-
-            <p className="text-sm text-gray-500">
-
-              Mostrando{" "}
-
-              <span className="font-bold text-gray-900">
-                {clientesFiltrados.length}
-              </span>
-
-              {" "}de{" "}
-
-              <span className="font-bold text-gray-900">
-                {clientesProcesados.length}
-              </span>
-
-              {" "}clientes
-
-            </p>
+            <FiltroCard
+              titulo="Por vencer"
+              valor={
+                porVencer
+              }
+              href={
+                generarHref(
+                  "por_vencer",
+                  planActual,
+                  busquedaActual
+                )
+              }
+              activo={
+                filtroActual ===
+                "por_vencer"
+              }
+              tono="orange"
+              icon={
+                <Clock3
+                  size={27}
+                />
+              }
+            />
 
 
-            {(filtroActual !== "todos" ||
-              planActual !== "todos") && (
-
-              <p className="mt-1 text-xs text-gray-400">
-                Hay filtros aplicados al listado.
-              </p>
-
-            )}
-
-          </div>
-
-
-          {(filtroActual !== "todos" ||
-            planActual !== "todos") && (
-
-            <Link
-              href="/clientes"
-              className="text-sm font-semibold text-gray-700 hover:underline"
-            >
-              × Quitar todos los filtros
-            </Link>
-
-          )}
-
-        </div>
+            <FiltroCard
+              titulo="Vencidos"
+              valor={
+                vencidas
+              }
+              href={
+                generarHref(
+                  "vencidas",
+                  planActual,
+                  busquedaActual
+                )
+              }
+              activo={
+                filtroActual ===
+                "vencidas"
+              }
+              tono="red"
+              icon={
+                <TriangleAlert
+                  size={27}
+                />
+              }
+            />
 
 
-        {/* =============================================== */}
-        {/* TABLA */}
-        {/* =============================================== */}
+            <FiltroCard
+              titulo="Sin membresía"
+              valor={
+                sinMembresia
+              }
+              href={
+                generarHref(
+                  "sin_membresia",
+                  planActual,
+                  busquedaActual
+                )
+              }
+              activo={
+                filtroActual ===
+                "sin_membresia"
+              }
+              tono="gray"
+              icon={
+                <UserMinus
+                  size={27}
+                />
+              }
+            />
 
-        <div className="overflow-hidden rounded-xl border border-gray-300 bg-white shadow-sm">
+
+          </section>
 
 
-          <div className="border-b border-gray-300 px-6 py-4">
+          {/* ================================================= */}
+          {/* FILTROS POR PLAN */}
+          {/* ================================================= */}
 
-            <h2 className="font-bold">
-              Listado de clientes
-            </h2>
+          <section className="mb-6">
 
-          </div>
+            <div className="flex flex-wrap gap-3">
 
 
-          {clientesFiltrados.length === 0 ? (
+              {/* TODAS */}
 
-            <div className="p-12 text-center">
+              <PlanChip
+                nombre="Todas"
+                cantidad={
+                  basePlanes.length
+                }
+                href={
+                  generarHref(
+                    filtroActual,
+                    "todos",
+                    busquedaActual
+                  )
+                }
+                activo={
+                  planActual ===
+                  "todos"
+                }
+              />
 
-              <p className="font-semibold text-gray-700">
-                No hay clientes que coincidan con estos filtros
-              </p>
 
-              <p className="mt-2 text-sm text-gray-500">
-                Prueba seleccionando otro estado o membresía.
-              </p>
+              {/* PLANES */}
+
+              {planesResumen.map(
+                (plan) => (
+
+                  <PlanChip
+                    key={
+                      plan.id
+                    }
+                    nombre={
+                      plan.nombre
+                    }
+                    cantidad={
+                      plan.cantidad
+                    }
+                    href={
+                      generarHref(
+                        filtroActual,
+                        String(
+                          plan.id
+                        ),
+                        busquedaActual
+                      )
+                    }
+                    activo={
+                      planActual ===
+                      String(
+                        plan.id
+                      )
+                    }
+                  />
+
+                )
+              )}
+
+
+              {/* PAGO PENDIENTE */}
+
+              <PagoPendienteChip
+                cantidad={
+                  pagosPendientes
+                }
+                href={
+                  generarHref(
+                    filtroActual,
+                    "pago_pendiente",
+                    busquedaActual
+                  )
+                }
+                activo={
+                  planActual ===
+                  "pago_pendiente"
+                }
+              />
+
 
             </div>
 
-          ) : (
+          </section>
+
+
+          {/* ================================================= */}
+          {/* TABLA */}
+          {/* ================================================= */}
+
+          <section className="overflow-hidden rounded-xl border border-[#292a2f] bg-[#0d0e11]">
+
 
             <div className="overflow-x-auto">
 
-              <table className="w-full text-left text-sm">
+              <table className="w-full min-w-[1180px] text-left text-sm">
 
 
                 {/* CABECERA */}
 
-                <thead className="bg-gray-50 text-gray-600">
+                <thead className="border-b border-[#303137] bg-[#121316]">
 
-                  <tr>
+                  <tr className="text-xs font-black uppercase tracking-wide text-[#FFD400]">
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       N°
                     </th>
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       Cliente
                     </th>
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       Membresía
                     </th>
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       Valor
                     </th>
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       Pago
                     </th>
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       Inicio
                     </th>
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       Término
                     </th>
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       Teléfono
                     </th>
 
-                    <th className="px-5 py-3">
+                    <th className="px-5 py-4">
                       Estado
                     </th>
 
@@ -756,26 +992,26 @@ export default async function ClientesPage({
 
                 {/* FILAS */}
 
-                <tbody className="divide-y divide-gray-200">
+                <tbody className="divide-y divide-[#25262a]">
+
 
                   {clientesFiltrados.map(
-                    ({
-                      cliente,
-                      numero,
-                      membresia,
-                      estadoOperativo,
-                    }) => (
+                    (item) => (
 
                       <tr
-                        key={cliente.id}
-                        className="transition hover:bg-gray-50"
+                        key={
+                          item.cliente.id
+                        }
+                        className="transition hover:bg-[#151619]"
                       >
 
 
                         {/* N° */}
 
-                        <td className="px-5 py-4 font-medium text-gray-500">
-                          {numero}
+                        <td className="px-5 py-4 font-bold text-gray-500">
+
+                          {item.numero}
+
                         </td>
 
 
@@ -783,37 +1019,79 @@ export default async function ClientesPage({
 
                         <td className="px-5 py-4">
 
-                          <Link
-                            href={`/clientes/${cliente.id}`}
-                            className="font-bold text-gray-900 transition hover:underline"
-                          >
-                            {cliente.nombre}{" "}
-                            {cliente.apellido ?? ""}
-                          </Link>
+                          <div className="flex items-center gap-3">
+
+
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#FFD400] text-xs font-black text-[#FFD400]">
+
+                              {obtenerIniciales(
+                                item.cliente.nombre,
+                                item.cliente.apellido
+                              )}
+
+                            </div>
+
+
+                            <div>
+
+                              <Link
+                                href={`/clientes/${item.cliente.id}`}
+                                className="font-bold text-white transition hover:text-[#FFD400]"
+                              >
+
+                                {item.cliente.nombre}{" "}
+
+                                {item.cliente.apellido ??
+                                  ""}
+
+                              </Link>
+
+
+                              <p className="mt-0.5 text-xs text-gray-600">
+                                Ver ficha
+                              </p>
+
+                            </div>
+
+
+                          </div>
 
                         </td>
 
 
                         {/* MEMBRESÍA */}
 
-                        <td className="px-5 py-4 font-medium text-gray-800">
+                        <td className="px-5 py-4">
 
-                          {membresia
-                            ? obtenerNombrePlan(
-                                membresia.plan
-                              )
-                            : "Sin membresía"}
+
+                          {item.membresia ? (
+
+                            <span className="whitespace-nowrap rounded-md border border-[#665500] bg-[#FFD400]/5 px-2.5 py-1 text-xs font-bold text-[#FFD400]">
+
+                              {item.planNombre}
+
+                            </span>
+
+                          ) : (
+
+                            <span className="text-gray-600">
+                              Sin membresía
+                            </span>
+
+                          )}
+
 
                         </td>
 
 
                         {/* VALOR */}
 
-                        <td className="px-5 py-4 font-semibold text-gray-900">
+                        <td className="px-5 py-4 font-bold text-gray-200">
 
-                          {membresia
+                          {item.membresia
                             ? formatearPrecio(
-                                membresia.precio_acordado
+                                item.membresia
+                                  .precio_acordado
                               )
                             : "—"}
 
@@ -825,7 +1103,9 @@ export default async function ClientesPage({
                         <td className="px-5 py-4">
 
                           <PagoBadge
-                            membresia={membresia}
+                            membresia={
+                              item.membresia
+                            }
                           />
 
                         </td>
@@ -833,11 +1113,12 @@ export default async function ClientesPage({
 
                         {/* INICIO */}
 
-                        <td className="px-5 py-4 text-gray-700">
+                        <td className="px-5 py-4 text-gray-300">
 
-                          {membresia
+                          {item.membresia
                             ? formatearFecha(
-                                membresia.fecha_inicio
+                                item.membresia
+                                  .fecha_inicio
                               )
                             : "—"}
 
@@ -846,11 +1127,12 @@ export default async function ClientesPage({
 
                         {/* TÉRMINO */}
 
-                        <td className="px-5 py-4 text-gray-700">
+                        <td className="px-5 py-4 text-gray-300">
 
-                          {membresia
+                          {item.membresia
                             ? formatearFecha(
-                                membresia.fecha_vencimiento
+                                item.membresia
+                                  .fecha_vencimiento
                               )
                             : "—"}
 
@@ -859,9 +1141,11 @@ export default async function ClientesPage({
 
                         {/* TELÉFONO */}
 
-                        <td className="px-5 py-4 text-gray-700">
+                        <td className="px-5 py-4 text-gray-300">
 
-                          {cliente.telefono || "—"}
+                          {item.cliente
+                            .telefono ||
+                            "—"}
 
                         </td>
 
@@ -872,16 +1156,18 @@ export default async function ClientesPage({
 
                           <EstadoBadge
                             estado={
-                              estadoOperativo
+                              item.estadoVisual
                             }
                           />
 
                         </td>
 
+
                       </tr>
 
                     )
                   )}
+
 
                 </tbody>
 
@@ -889,14 +1175,342 @@ export default async function ClientesPage({
 
             </div>
 
+
+            {/* ================================================= */}
+            {/* FOOTER */}
+            {/* ================================================= */}
+
+            <div className="flex flex-col justify-between gap-3 border-t border-[#292a2f] bg-[#0a0b0d] px-5 py-4 sm:flex-row sm:items-center">
+
+
+              <p className="text-sm text-gray-500">
+
+                Mostrando{" "}
+
+                <span className="font-bold text-white">
+                  {clientesFiltrados.length}
+                </span>
+
+                {" "}de{" "}
+
+                <span className="font-bold text-white">
+                  {clientesProcesados.length}
+                </span>
+
+                {" "}clientes
+
+              </p>
+
+
+              {(busquedaActual ||
+                filtroActual !==
+                  "todos" ||
+                planActual !==
+                  "todos") && (
+
+                <Link
+                  href="/clientes"
+                  className="text-sm font-bold text-[#FFD400] hover:underline"
+                >
+                  × Limpiar filtros
+                </Link>
+
+              )}
+
+
+            </div>
+
+
+          </section>
+
+
+          {/* ================================================= */}
+          {/* SIN RESULTADOS */}
+          {/* ================================================= */}
+
+          {clientesFiltrados.length ===
+            0 && (
+
+            <div className="mt-5 rounded-xl border border-[#292a2f] bg-[#0d0e11] p-10 text-center">
+
+              <Search
+                size={36}
+                className="mx-auto text-[#FFD400]"
+              />
+
+              <p className="mt-4 font-bold text-white">
+                No encontramos clientes
+              </p>
+
+              <p className="mt-1 text-sm text-gray-500">
+                Prueba con otro filtro o búsqueda.
+              </p>
+
+            </div>
+
           )}
+
 
         </div>
 
+      </main>
+
+    </div>
+
+  );
+
+}
+
+
+// ======================================================
+// TARJETAS DE ESTADO
+// ======================================================
+
+function FiltroCard({
+  titulo,
+  valor,
+  href,
+  activo,
+  tono,
+  icon,
+}: {
+  titulo: string;
+  valor: number;
+  href: string;
+  activo: boolean;
+  tono:
+    | "yellow"
+    | "green"
+    | "orange"
+    | "red"
+    | "gray";
+  icon: ReactNode;
+}) {
+
+  const estilos = {
+
+    yellow: {
+      color:
+        "text-[#FFD400]",
+      border:
+        "border-[#FFD400]",
+      bg:
+        "bg-[#FFD400]/10",
+    },
+
+    green: {
+      color:
+        "text-lime-400",
+      border:
+        "border-lime-500",
+      bg:
+        "bg-lime-500/10",
+    },
+
+    orange: {
+      color:
+        "text-orange-400",
+      border:
+        "border-orange-500",
+      bg:
+        "bg-orange-500/10",
+    },
+
+    red: {
+      color:
+        "text-red-500",
+      border:
+        "border-red-500",
+      bg:
+        "bg-red-500/10",
+    },
+
+    gray: {
+      color:
+        "text-gray-300",
+      border:
+        "border-gray-500",
+      bg:
+        "bg-gray-500/10",
+    },
+
+  };
+
+
+  const estilo =
+    estilos[tono];
+
+
+  return (
+
+    <Link
+      href={href}
+      className={`
+        rounded-xl border bg-[#0d0e11] p-5
+        transition hover:-translate-y-0.5
+
+        ${
+          activo
+            ? `${estilo.border} shadow-[0_0_22px_rgba(255,212,0,0.07)]`
+            : "border-[#292a2f]"
+        }
+      `}
+    >
+
+      <div className="flex items-center gap-4">
+
+
+        <div
+          className={`flex h-14 w-14 items-center justify-center rounded-full border-2 ${estilo.border} ${estilo.color} ${estilo.bg}`}
+        >
+
+          {icon}
+
+        </div>
+
+
+        <div>
+
+          <p className="text-xs font-black uppercase tracking-wide text-gray-400">
+            {titulo}
+          </p>
+
+          <p className="mt-1 text-3xl font-black text-white">
+            {valor}
+          </p>
+
+        </div>
+
+
       </div>
 
-    </main>
+
+      <div
+        className={`mt-4 h-0.5 ${estilo.bg}`}
+      >
+
+        <div
+          className={`h-full w-2/3 border-t-2 ${estilo.border}`}
+        />
+
+      </div>
+
+
+    </Link>
+
   );
+
+}
+
+
+// ======================================================
+// CHIP PLAN
+// ======================================================
+
+function PlanChip({
+  nombre,
+  cantidad,
+  href,
+  activo,
+}: {
+  nombre: string;
+  cantidad: number;
+  href: string;
+  activo: boolean;
+}) {
+
+  return (
+
+    <Link
+      href={href}
+      className={`
+        inline-flex items-center gap-3
+        rounded-lg border px-4 py-3
+        text-sm font-bold transition
+
+        ${
+          activo
+            ? "border-[#FFD400] bg-[#FFD400] text-black"
+            : "border-[#303137] bg-[#101114] text-gray-300 hover:border-[#FFD400]/70 hover:text-[#FFD400]"
+        }
+      `}
+    >
+
+      <span className="max-w-44 truncate">
+        {nombre}
+      </span>
+
+
+      <span
+        className={
+          activo
+            ? "rounded-full bg-black/15 px-2 py-0.5 text-xs"
+            : "rounded-full bg-[#202125] px-2 py-0.5 text-xs text-[#FFD400]"
+        }
+      >
+
+        {cantidad}
+
+      </span>
+
+
+    </Link>
+
+  );
+
+}
+
+
+// ======================================================
+// CHIP PAGO PENDIENTE
+// ======================================================
+
+function PagoPendienteChip({
+  cantidad,
+  href,
+  activo,
+}: {
+  cantidad: number;
+  href: string;
+  activo: boolean;
+}) {
+
+  return (
+
+    <Link
+      href={href}
+      className={`
+        inline-flex items-center gap-3
+        rounded-lg border px-4 py-3
+        text-sm font-bold transition
+
+        ${
+          activo
+            ? "border-orange-500 bg-orange-500/15 text-orange-400 shadow-[0_0_18px_rgba(249,115,22,0.08)]"
+            : "border-orange-900/60 bg-orange-500/5 text-orange-400 hover:border-orange-500 hover:bg-orange-500/10"
+        }
+      `}
+    >
+
+      <span className="h-2 w-2 rounded-full bg-orange-400" />
+
+
+      <span>
+        Pago pendiente
+      </span>
+
+
+      <span className="rounded-full bg-orange-500/10 px-2 py-0.5 text-xs font-black text-orange-400">
+
+        {cantidad}
+
+      </span>
+
+
+    </Link>
+
+  );
+
 }
 
 
@@ -905,14 +1519,9 @@ export default async function ClientesPage({
 // ======================================================
 
 function obtenerMembresiaPrincipal(
-  membresias: Membresia[],
+  membresias: any[],
   hoy: string
-): Membresia | null {
-
-  if (!membresias.length) {
-    return null;
-  }
-
+) {
 
   const validas =
     [...membresias]
@@ -929,31 +1538,41 @@ function obtenerMembresiaPrincipal(
       );
 
 
-  if (!validas.length) {
+  if (
+    validas.length ===
+    0
+  ) {
+
     return null;
+
   }
 
 
-  // 1. Vigente
-  const vigente =
+  // 1. MEMBRESÍA ACTUAL
+
+  const actual =
     validas.find(
       (membresia) =>
-        membresia.fecha_inicio <= hoy &&
-        membresia.fecha_vencimiento >= hoy
+        membresia.fecha_inicio <=
+          hoy &&
+        membresia.fecha_vencimiento >=
+          hoy
     );
 
 
-  if (vigente) {
-    return vigente;
+  if (actual) {
+    return actual;
   }
 
 
-  // 2. Próxima
+  // 2. MEMBRESÍA FUTURA
+
   const futuras =
     validas
       .filter(
         (membresia) =>
-          membresia.fecha_inicio > hoy
+          membresia.fecha_inicio >
+          hoy
       )
       .sort(
         (a, b) =>
@@ -963,31 +1582,36 @@ function obtenerMembresiaPrincipal(
       );
 
 
-  if (futuras.length > 0) {
+  if (
+    futuras.length >
+    0
+  ) {
+
     return futuras[0];
+
   }
 
 
-  // 3. Última vencida
-  return validas[0] ?? null;
+  // 3. ÚLTIMA VENCIDA
+
+  return validas[0];
+
 }
 
 
 // ======================================================
-// CATEGORÍA PARA FILTROS
+// CATEGORÍA
 // ======================================================
 
-function obtenerCategoriaResumen(
-  membresia: Membresia | null,
+function obtenerCategoria(
+  membresia: any,
   hoy: string
-):
-  | "sin_membresia"
-  | "activas"
-  | "por_vencer"
-  | "vencidas" {
+): FiltroClientes {
 
   if (!membresia) {
+
     return "sin_membresia";
+
   }
 
 
@@ -995,20 +1619,23 @@ function obtenerCategoriaResumen(
     membresia.fecha_vencimiento <
     hoy
   ) {
+
     return "vencidas";
+
   }
 
 
-  // Membresía futura
   if (
     membresia.fecha_inicio >
     hoy
   ) {
+
     return "activas";
+
   }
 
 
-  const diasRestantes =
+  const dias =
     diferenciaDias(
       hoy,
       membresia.fecha_vencimiento
@@ -1016,14 +1643,17 @@ function obtenerCategoriaResumen(
 
 
   if (
-    diasRestantes >= 0 &&
-    diasRestantes <= 7
+    dias >= 0 &&
+    dias <= 7
   ) {
+
     return "por_vencer";
+
   }
 
 
   return "activas";
+
 }
 
 
@@ -1033,19 +1663,24 @@ function obtenerCategoriaResumen(
 
 function obtenerEstadoVisual(
   estadoCliente: string,
-  membresia: Membresia | null,
+  membresia: any,
   hoy: string
 ) {
 
   if (
-    estadoCliente === "inactivo"
+    estadoCliente ===
+    "inactivo"
   ) {
+
     return "inactivo";
+
   }
 
 
   if (!membresia) {
+
     return "sin_membresia";
+
   }
 
 
@@ -1053,7 +1688,9 @@ function obtenerEstadoVisual(
     membresia.estado ===
     "congelada"
   ) {
+
     return "congelada";
+
   }
 
 
@@ -1061,7 +1698,9 @@ function obtenerEstadoVisual(
     membresia.fecha_inicio >
     hoy
   ) {
+
     return "proxima";
+
   }
 
 
@@ -1069,28 +1708,170 @@ function obtenerEstadoVisual(
     membresia.fecha_vencimiento <
     hoy
   ) {
+
     return "vencida";
+
   }
 
 
-  const diasRestantes =
+  const dias =
     diferenciaDias(
       hoy,
       membresia.fecha_vencimiento
     );
 
 
-  if (diasRestantes <= 3) {
+  if (
+    dias <= 3
+  ) {
+
     return "por_vencer";
+
   }
 
 
-  if (diasRestantes <= 7) {
+  if (
+    dias <= 7
+  ) {
+
     return "proxima_vencer";
+
   }
 
 
   return "vigente";
+
+}
+
+
+// ======================================================
+// PAGO PENDIENTE
+// ======================================================
+
+function esPagoPendiente(
+  membresia: any
+) {
+
+  if (!membresia) {
+
+    return false;
+
+  }
+
+
+  const valor =
+    Number(
+      membresia.precio_acordado
+    );
+
+
+  const totalPagado =
+    (
+      membresia.pagos ??
+      []
+    ).reduce(
+      (
+        total: number,
+        pago: any
+      ) =>
+        total +
+        Number(
+          pago.monto
+        ),
+      0
+    );
+
+
+  return (
+    valor > 0 &&
+    totalPagado === 0
+  );
+
+}
+
+
+// ======================================================
+// BADGE PAGO
+// ======================================================
+
+function PagoBadge({
+  membresia,
+}: {
+  membresia: any;
+}) {
+
+  if (!membresia) {
+
+    return (
+      <span className="text-gray-600">
+        —
+      </span>
+    );
+
+  }
+
+
+  const valor =
+    Number(
+      membresia.precio_acordado
+    );
+
+
+  const pagado =
+    (
+      membresia.pagos ??
+      []
+    ).reduce(
+      (
+        total: number,
+        pago: any
+      ) =>
+        total +
+        Number(
+          pago.monto
+        ),
+      0
+    );
+
+
+  if (
+    pagado >= valor
+  ) {
+
+    return (
+
+      <span className="font-bold text-lime-400">
+        ● Pagado
+      </span>
+
+    );
+
+  }
+
+
+  if (
+    pagado > 0
+  ) {
+
+    return (
+
+      <span className="font-bold text-yellow-400">
+        ● Parcial
+      </span>
+
+    );
+
+  }
+
+
+  return (
+
+    <span className="font-bold text-orange-400">
+      ● Pendiente
+    </span>
+
+  );
+
 }
 
 
@@ -1104,12 +1885,19 @@ function EstadoBadge({
   estado: string;
 }) {
 
-  if (estado === "vigente") {
+  if (
+    estado ===
+    "vigente"
+  ) {
+
     return (
-      <span className="whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
-        ● Activo
+
+      <span className="whitespace-nowrap rounded-full border border-lime-700/50 bg-lime-500/10 px-3 py-1 text-xs font-black text-lime-400">
+        ● ACTIVO
       </span>
+
     );
+
   }
 
 
@@ -1117,11 +1905,15 @@ function EstadoBadge({
     estado ===
     "proxima_vencer"
   ) {
+
     return (
-      <span className="whitespace-nowrap rounded-full bg-yellow-100 px-3 py-1 text-xs font-bold text-yellow-700">
-        ● Próxima a vencer
+
+      <span className="whitespace-nowrap rounded-full border border-yellow-700/50 bg-yellow-500/10 px-3 py-1 text-xs font-black text-yellow-400">
+        ● PRÓXIMA A VENCER
       </span>
+
     );
+
   }
 
 
@@ -1129,355 +1921,153 @@ function EstadoBadge({
     estado ===
     "por_vencer"
   ) {
+
     return (
-      <span className="whitespace-nowrap rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">
-        ● Por vencer
+
+      <span className="whitespace-nowrap rounded-full border border-orange-700/50 bg-orange-500/10 px-3 py-1 text-xs font-black text-orange-400">
+        ● POR VENCER
       </span>
-    );
-  }
 
-
-  if (estado === "vencida") {
-    return (
-      <span className="whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
-        ● Vencida
-      </span>
-    );
-  }
-
-
-  if (estado === "proxima") {
-    return (
-      <span className="whitespace-nowrap rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700">
-        ● Próxima
-      </span>
-    );
-  }
-
-
-  if (
-    estado === "congelada"
-  ) {
-    return (
-      <span className="whitespace-nowrap rounded-full bg-cyan-100 px-3 py-1 text-xs font-bold text-cyan-700">
-        ● Congelada
-      </span>
-    );
-  }
-
-
-  if (estado === "inactivo") {
-    return (
-      <span className="whitespace-nowrap rounded-full bg-gray-200 px-3 py-1 text-xs font-bold text-gray-700">
-        ● Inactivo
-      </span>
-    );
-  }
-
-
-  return (
-    <span className="whitespace-nowrap rounded-full bg-gray-100 px-3 py-1 text-xs font-bold text-gray-600">
-      ● Sin membresía
-    </span>
-  );
-}
-
-
-// ======================================================
-// PAGO
-// ======================================================
-
-function obtenerEstadoPago(
-  membresia: Membresia | null
-) {
-
-  if (!membresia) {
-    return "sin_membresia";
-  }
-
-
-  const valorMembresia =
-    Number(
-      membresia.precio_acordado
     );
 
-
-  const totalPagado =
-    (membresia.pagos ?? [])
-      .reduce(
-        (
-          total,
-          pago
-        ) =>
-          total +
-          Number(pago.monto),
-        0
-      );
-
-
-  if (
-    totalPagado >=
-    valorMembresia
-  ) {
-    return "pagado";
   }
-
-
-  if (totalPagado > 0) {
-    return "parcial";
-  }
-
-
-  return "pendiente";
-}
-
-
-function PagoBadge({
-  membresia,
-}: {
-  membresia:
-    | Membresia
-    | null;
-}) {
-
-  const estado =
-    obtenerEstadoPago(
-      membresia
-    );
 
 
   if (
     estado ===
-    "sin_membresia"
+    "vencida"
   ) {
+
     return (
-      <span className="text-gray-400">
-        —
+
+      <span className="whitespace-nowrap rounded-full border border-red-800/50 bg-red-500/10 px-3 py-1 text-xs font-black text-red-400">
+        ● VENCIDO
       </span>
+
     );
+
   }
 
 
-  if (estado === "pagado") {
+  if (
+    estado ===
+    "congelada"
+  ) {
+
     return (
-      <span className="whitespace-nowrap rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
-        ● Pagado
+
+      <span className="whitespace-nowrap rounded-full border border-cyan-800/50 bg-cyan-500/10 px-3 py-1 text-xs font-black text-cyan-400">
+        ● CONGELADA
       </span>
+
     );
+
   }
 
 
-  if (estado === "parcial") {
+  if (
+    estado ===
+    "proxima"
+  ) {
+
     return (
-      <span className="whitespace-nowrap rounded-full bg-yellow-100 px-3 py-1 text-xs font-bold text-yellow-700">
-        ● Parcial
+
+      <span className="whitespace-nowrap rounded-full border border-blue-800/50 bg-blue-500/10 px-3 py-1 text-xs font-black text-blue-400">
+        ● PRÓXIMA
       </span>
+
     );
+
+  }
+
+
+  if (
+    estado ===
+    "inactivo"
+  ) {
+
+    return (
+
+      <span className="whitespace-nowrap rounded-full border border-gray-700 bg-gray-500/10 px-3 py-1 text-xs font-black text-gray-400">
+        ● INACTIVO
+      </span>
+
+    );
+
   }
 
 
   return (
-    <span className="whitespace-nowrap rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-700">
-      ● Pendiente
+
+    <span className="whitespace-nowrap rounded-full border border-gray-700 bg-gray-500/10 px-3 py-1 text-xs font-black text-gray-400">
+      ● SIN MEMBRESÍA
     </span>
+
   );
+
 }
 
 
 // ======================================================
-// TARJETA DE ESTADO
-// ======================================================
-
-function ResumenCard({
-  titulo,
-  valor,
-  href,
-  activo,
-  tipo,
-}: {
-  titulo: string;
-  valor: number;
-  href: string;
-  activo: boolean;
-
-  tipo:
-    | "total"
-    | "sin_membresia"
-    | "activas"
-    | "por_vencer"
-    | "vencidas";
-}) {
-
-  const estilos = {
-
-    total: {
-      numero: "text-gray-900",
-      seleccionado:
-        "border-gray-900 ring-gray-900/10",
-    },
-
-    sin_membresia: {
-      numero: "text-gray-600",
-      seleccionado:
-        "border-gray-500 ring-gray-500/10",
-    },
-
-    activas: {
-      numero: "text-green-700",
-      seleccionado:
-        "border-green-500 ring-green-500/10",
-    },
-
-    por_vencer: {
-      numero: "text-orange-600",
-      seleccionado:
-        "border-orange-400 ring-orange-400/10",
-    },
-
-    vencidas: {
-      numero: "text-red-600",
-      seleccionado:
-        "border-red-400 ring-red-400/10",
-    },
-  };
-
-
-  const estilo =
-    estilos[tipo];
-
-
-  return (
-    <Link
-      href={href}
-      className={`
-        block rounded-xl border bg-white p-5
-        shadow-sm transition
-        hover:-translate-y-0.5 hover:shadow-md
-
-        ${
-          activo
-            ? `${estilo.seleccionado} ring-2`
-            : "border-gray-300"
-        }
-      `}
-    >
-
-      <p className="text-sm font-medium text-gray-500">
-        {titulo}
-      </p>
-
-      <p
-        className={`mt-2 text-3xl font-bold ${estilo.numero}`}
-      >
-        {valor}
-      </p>
-
-      <p className="mt-3 text-xs font-medium text-gray-400">
-
-        {activo
-          ? "Filtro seleccionado"
-          : "Ver clientes"}
-
-      </p>
-
-    </Link>
-  );
-}
-
-
-// ======================================================
-// FILTRO POR PLAN
-// ======================================================
-
-function PlanFiltro({
-  nombre,
-  total,
-  href,
-  activo,
-}: {
-  nombre: string;
-  total: number;
-  href: string;
-  activo: boolean;
-}) {
-
-  return (
-    <Link
-      href={href}
-      className={`
-        inline-flex items-center gap-3
-        rounded-lg border px-4 py-3
-        text-sm font-semibold transition
-
-        ${
-          activo
-            ? "border-gray-900 bg-gray-900 text-white"
-            : "border-gray-300 bg-white text-gray-800 hover:bg-gray-100"
-        }
-      `}
-    >
-
-      <span>
-        {nombre}
-      </span>
-
-
-      <span
-        className={`
-          rounded-full px-2 py-0.5
-          text-xs font-bold
-
-          ${
-            activo
-              ? "bg-white/20 text-white"
-              : "bg-gray-100 text-gray-700"
-          }
-        `}
-      >
-        {total}
-      </span>
-
-    </Link>
-  );
-}
-
-
-// ======================================================
-// URL PARA COMBINAR FILTROS
+// GENERAR URL DE FILTROS
 // ======================================================
 
 function generarHref(
   filtro: FiltroClientes,
-  plan: string
+  plan: string,
+  buscar: string
 ) {
 
-  const params =
+  const parametros =
     new URLSearchParams();
 
 
-  if (filtro !== "todos") {
-    params.set(
+  if (
+    filtro !==
+    "todos"
+  ) {
+
+    parametros.set(
       "filtro",
       filtro
     );
+
   }
 
 
-  if (plan !== "todos") {
-    params.set(
+  if (
+    plan !==
+    "todos"
+  ) {
+
+    parametros.set(
       "plan",
       plan
     );
+
+  }
+
+
+  if (
+    buscar.trim()
+  ) {
+
+    parametros.set(
+      "buscar",
+      buscar.trim()
+    );
+
   }
 
 
   const query =
-    params.toString();
+    parametros.toString();
 
 
   return query
     ? `/clientes?${query}`
     : "/clientes";
+
 }
 
 
@@ -1489,166 +2079,118 @@ function normalizarFiltro(
   filtro?: string
 ): FiltroClientes {
 
-  const permitidos:
-    FiltroClientes[] = [
-      "todos",
-      "sin_membresia",
-      "activas",
-      "por_vencer",
-      "vencidas",
-    ];
+  if (
+    filtro ===
+      "sin_membresia" ||
+    filtro ===
+      "activas" ||
+    filtro ===
+      "por_vencer" ||
+    filtro ===
+      "vencidas"
+  ) {
+
+    return filtro;
+
+  }
+
+
+  return "todos";
+
+}
+
+
+// ======================================================
+// RELACIÓN SUPABASE
+// ======================================================
+
+function obtenerRelacion(
+  relacion: any
+) {
+
+  if (!relacion) {
+
+    return null;
+
+  }
 
 
   if (
-    filtro &&
-    permitidos.includes(
-      filtro as FiltroClientes
+    Array.isArray(
+      relacion
     )
   ) {
-    return filtro as FiltroClientes;
+
+    return (
+      relacion[0] ??
+      null
+    );
+
   }
 
 
-  return "todos";
+  return relacion;
+
 }
 
 
 // ======================================================
-// NORMALIZAR PLAN
+// INICIALES
 // ======================================================
 
-function normalizarPlan(
-  plan?: string
+function obtenerIniciales(
+  nombre: string,
+  apellido: string | null
 ) {
 
-  if (!plan) {
-    return "todos";
-  }
+  const primera =
+    nombre
+      ?.trim()
+      .charAt(0) ??
+    "";
 
 
-  if (
-    /^\d+$/.test(plan)
-  ) {
-    return plan;
-  }
+  const segunda =
+    apellido
+      ?.trim()
+      .charAt(0) ??
+    "";
 
 
-  return "todos";
+  return (
+    primera +
+    segunda
+  ).toUpperCase();
+
 }
 
 
 // ======================================================
-// INFORMACIÓN DEL PLAN
+// NORMALIZAR TEXTO
 // ======================================================
 
-function obtenerPlanInfo(
-  plan: PlanRelacion
-): {
-  id: number | null;
-  nombre: string;
-} {
-
-  if (!plan) {
-    return {
-      id: null,
-      nombre: "Sin membresía",
-    };
-  }
-
-
-  if (
-    Array.isArray(plan)
-  ) {
-
-    return {
-      id:
-        plan[0]?.id ??
-        null,
-
-      nombre:
-        plan[0]?.nombre ??
-        "—",
-    };
-  }
-
-
-  return {
-    id:
-      plan.id ??
-      null,
-
-    nombre:
-      plan.nombre ??
-      "—",
-  };
-}
-
-
-// ======================================================
-// NOMBRE DEL PLAN
-// ======================================================
-
-function obtenerNombrePlan(
-  plan: PlanRelacion
+function normalizarTexto(
+  texto: string
 ) {
 
-  return obtenerPlanInfo(
-    plan
-  ).nombre;
+  return texto
+    .normalize("NFD")
+    .replace(
+      /[\u0300-\u036f]/g,
+      ""
+    )
+    .toLowerCase()
+    .replace(
+      /\s+/g,
+      " "
+    )
+    .trim();
+
 }
 
 
 // ======================================================
-// PRECIO
-// ======================================================
-
-function formatearPrecio(
-  valor: number | string
-) {
-
-  return new Intl.NumberFormat(
-    "es-CL",
-    {
-      style: "currency",
-      currency: "CLP",
-      maximumFractionDigits: 0,
-    }
-  ).format(
-    Number(valor)
-  );
-}
-
-
-// ======================================================
-// FECHA
-// ======================================================
-
-function formatearFecha(
-  fecha: string
-) {
-
-  const [
-    anio,
-    mes,
-    dia,
-  ] =
-    fecha
-      .split("-")
-      .map(Number);
-
-
-  return `${String(dia).padStart(
-    2,
-    "0"
-  )}-${String(mes).padStart(
-    2,
-    "0"
-  )}-${anio}`;
-}
-
-
-// ======================================================
-// FECHA CHILE
+// FECHA ACTUAL CHILE
 // ======================================================
 
 function obtenerFechaChile() {
@@ -1699,6 +2241,7 @@ function obtenerFechaChile() {
 
 
   return `${anio}-${mes}-${dia}`;
+
 }
 
 
@@ -1723,18 +2266,66 @@ function diferenciaDias(
     );
 
 
-  const diferencia =
-    fechaTermino.getTime() -
-    fechaInicio.getTime();
-
-
   return Math.floor(
-    diferencia /
-      (
-        1000 *
-        60 *
-        60 *
-        24
-      )
+    (
+      fechaTermino.getTime() -
+      fechaInicio.getTime()
+    ) /
+      86400000
   );
+
+}
+
+
+// ======================================================
+// FORMATEAR FECHA
+// ======================================================
+
+function formatearFecha(
+  fecha: string
+) {
+
+  if (!fecha) {
+
+    return "—";
+
+  }
+
+
+  const partes =
+    fecha.split("-");
+
+
+  return `${partes[2]}-${partes[1]}-${partes[0]}`;
+
+}
+
+
+// ======================================================
+// FORMATEAR PRECIO
+// ======================================================
+
+function formatearPrecio(
+  valor:
+    number | string
+) {
+
+  return new Intl.NumberFormat(
+    "es-CL",
+    {
+      style:
+        "currency",
+
+      currency:
+        "CLP",
+
+      maximumFractionDigits:
+        0,
+    }
+  ).format(
+    Number(
+      valor
+    )
+  );
+
 }

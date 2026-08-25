@@ -7,6 +7,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 import MembresiaForm from "./membresia-form";
+export const instant = false;
 
 type PageProps = {
   params: Promise<{

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { crearCliente } from "./actions";
+export const instant = false;
 
 type PageProps = {
   searchParams: Promise<{

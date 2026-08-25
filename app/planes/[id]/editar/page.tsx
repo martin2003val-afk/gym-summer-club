@@ -7,7 +7,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 import { actualizarPlan } from "./actions";
-
+export const instant = false
 
 type PageProps = {
 

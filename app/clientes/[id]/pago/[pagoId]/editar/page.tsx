@@ -6,6 +6,7 @@ import {
 
 import { createClient } from "@/lib/supabase/server";
 import { actualizarPago } from "./actions";
+export const instant = false;
 
 type PageProps = {
   params: Promise<{
